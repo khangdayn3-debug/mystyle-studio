@@ -29,6 +29,7 @@ export function CreateTab({ caps, onDone }: { caps: Capabilities | null; onDone:
   const [planText, setPlanText] = useState('')
   const [planMsg, setPlanMsg] = useState<string[]>([])
   const [copied, setCopied] = useState(false)
+  const [small, setSmall] = useState(false)
   const [pt, setPt] = useState(0)
   const pv = useRef<HTMLCanvasElement>(null)
   const worker = useRef<Worker | null>(null)
@@ -93,8 +94,8 @@ export function CreateTab({ caps, onDone }: { caps: Capabilities | null; onDone:
     const scene = plan.length ? createProject(plan, words, audio.duration, photos) : createCaptionScene(words, audio.duration)
     try {
       await document.fonts.load("900 40px 'Lato Black'")
-      const res = caps?.recommend.maxResolution === 720 ? 720 : 1080; const w = res === 1080 ? 1080 : 720, h = res === 1080 ? 1920 : 1280
-      const r = await exportVideo({ width: w, height: h, fps: 30, duration: audio.duration, scale: w / 1080, draw: scene.draw, signal: abort.current.signal,
+      const res = small || caps?.recommend.maxResolution === 720 ? 720 : 1080; const w = res === 1080 ? 1080 : 720, h = res === 1080 ? 1920 : 1280
+      const r = await exportVideo({ width: w, height: h, fps: 30, duration: audio.duration, scale: w / 1080, draw: scene.draw, bitrate: small ? 2_500_000 : undefined, signal: abort.current.signal,
         onProgress: (d, t) => setProgress(d / t), audio: { sampleRate: audio.sampleRate, channels: audio.channels } })
       setOut({ ...r, url: URL.createObjectURL(r.blob) }); onDone({ ...r, res })
     } catch (e) { setError((e as Error).message) } finally { setProgress(null) }
@@ -141,6 +142,7 @@ export function CreateTab({ caps, onDone }: { caps: Capabilities | null; onDone:
           <input type="range" min={0} max={audio.duration} step={0.1} value={pt} onChange={(e) => setPt(+e.target.value)} style={{ width: '100%' }} />
           <p className="muted small">{pt.toFixed(1)} s · {plan.find((x) => pt >= x.start && pt < x.end)?.preset ?? 'nền caption'}</p>
         </div>}
+        <label className="check"><input type="checkbox" checked={small} onChange={(e) => setSmall(e.target.checked)} /> Bản nhỏ gọn (720p, ~20 MB/phút) để gửi nhanh</label>
         {progress == null
           ? <button className="big" onClick={run}>Xuất MP4 có âm thanh gốc</button>
           : <><div className="bar"><i style={{ width: `${Math.round(progress * 100)}%` }} /></div><button className="big ghost" onClick={() => abort.current?.abort()}>Hủy ({Math.round(progress * 100)}%)</button></>}

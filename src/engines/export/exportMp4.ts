@@ -10,6 +10,7 @@ export interface ExportOpts {
   signal?: AbortSignal
   onProgress?: (done: number, total: number) => void
   preferHardware?: boolean
+  bitrate?: number // bit/giây; mặc định 6 Mbps (1080p) / 3,5 Mbps
   audio?: { sampleRate: number; channels: Float32Array[] } // PCM gốc → AAC
 }
 
@@ -22,8 +23,8 @@ export async function exportVideo(o: ExportOpts): Promise<ExportResult> {
   return exportMediaRecorder(o)
 }
 
-async function pickConfig(w: number, h: number, fps: number, preferHardware: boolean) {
-  const bitrate = h >= 1920 ? 6_000_000 : 3_500_000
+async function pickConfig(w: number, h: number, fps: number, preferHardware: boolean, custom?: number) {
+  const bitrate = custom ?? (h >= 1920 ? 6_000_000 : 3_500_000)
   const codecs = h >= 1920 ? ['avc1.640028', 'avc1.4d0028'] : ['avc1.4d0028', 'avc1.42001f']
   const accels: HardwareAcceleration[] = preferHardware ? ['prefer-hardware', 'no-preference'] : ['no-preference']
   for (const hardwareAcceleration of accels) for (const codec of codecs) {
@@ -35,7 +36,7 @@ async function pickConfig(w: number, h: number, fps: number, preferHardware: boo
 
 async function exportWebCodecs(o: ExportOpts): Promise<ExportResult> {
   const t0 = performance.now()
-  const { cfg, hardware } = await pickConfig(o.width, o.height, o.fps, o.preferHardware ?? true)
+  const { cfg, hardware } = await pickConfig(o.width, o.height, o.fps, o.preferHardware ?? true, o.bitrate)
   const nch = o.audio ? Math.min(2, o.audio.channels.length) : 0
   const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: o.width, height: o.height, frameRate: o.fps },
     ...(o.audio ? { audio: { codec: 'aac' as const, sampleRate: o.audio.sampleRate, numberOfChannels: nch } } : {}), fastStart: 'in-memory' })
